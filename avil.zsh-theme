@@ -142,10 +142,8 @@ _get_git_avil_prompt() {
 if [[ $UID == 0 || $EUID == 0 ]]; then
     typeset +H _PS_ICON="%{$fg_bold[red]%}#%f"
 else
-    typeset +H _PS_ICON='%F{blue}❯%f'
+    typeset +H _PS_ICON='%(?..%F{red}%? )%(?.%F{blue}.%F{red})❯%f'
 fi
-
-typeset +H _return_status=" %(?.✔.%{$fg[red]%}%?%f)"
 
 setopt PROMPT_SUBST
 
@@ -153,7 +151,6 @@ PROMPT='
 $(_get_git_avil_prompt)%F{cyan}%~%f
 %{%(!.%F{red}.%F{blue})%}${_PS_ICON}%f '
 PROMPT2='%{%(!.%F{red}.%F{white})%}◀%f'
-RPROMPT='${_return_status}'
 MODE_INDICATOR="%{$fg_bold[yellow]%}❮%f%{$fg[yellow]%}❮❮%f"
 
 # LS colors, made with https://geoff.greer.fm/lscolors/
