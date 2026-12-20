@@ -3,15 +3,13 @@
 source "${0:A:h:h}/avil.zsh-theme"
 
 # Conflicts must not inflate index/worktree counters; MM counts in both.
-local_status=$'M  staged\n M modified\nMM both\nA  added\n D deleted\nD  staged-deleted\nR  old -> new\n?? "untracked\\nfile"\nDD conflict\nAU conflict\nUD conflict\nUA conflict\nDU conflict\nAA conflict\nUU conflict'
-stash_refs=$'stash@{0}\nstash@{1}'
+local_status=$'1 M. staged\n1 .M modified\n1 MM both\n1 A. added\n1 .D deleted\n1 D. staged-deleted\n2 R. renamed\n? "untracked\\nfile"\nu DD conflict\nu AU conflict\nu UD conflict\nu UA conflict\nu DU conflict\nu AA conflict\nu UU conflict'
+stash_header='# stash 2'
 git() {
     case "$*" in
         'rev-parse --short=5 HEAD') print -r -- abcde ;;
-        'status --porcelain -uall') print -r -- "$local_status" ;;
-        'rev-list --count @ --not --remotes') print 3 ;;
-        'rev-list --count @..origin/main') print 2 ;;
-        'stash list --format=%gd') print -r -- "$stash_refs" ;;
+        'status --porcelain=v2 --branch --ahead-behind --show-stash -uall')
+            print -rl -- '# branch.ab +3 -2' "$stash_header" "$local_status" ;;
         *) print -u2 -- "Unexpected git command: $*"; return 1 ;;
     esac
 }
@@ -21,15 +19,15 @@ for token in '(abcde)' '⚔7' '↑3' '↓2' '●2' '⊗1' '⊖1' '+2' '?1' '↔1
     [[ $result == *"$token"* ]] || { print -u2 -- "Missing $token: $result"; exit 1; }
 done
 
-stash_refs=''
+stash_header=''
 for conflict in DD AU UD UA DU AA UU; do
-    local_status="$conflict conflict"
+    local_status="u $conflict conflict"
     result=$(_avil_build_git_status_tail /nonexistent "" main)
     expected='%F{212} (abcde) %F{red}⚔1 %F{cyan}↑3 %F{cyan}↓2'
     [[ $result == "$expected" ]] || { print -u2 -- "Incorrect $conflict counters: $result"; exit 1; }
 done
 
-local_status='MM both'
+local_status='1 MM both'
 result=$(_avil_build_git_status_tail /nonexistent "" main)
 expected='%F{212} (abcde) %F{cyan}↑3 %F{cyan}↓2 %F{green}●1 %F{blue}+1'
 [[ $result == "$expected" ]] || { print -u2 -- "Incorrect MM counters: $result"; exit 1; }

@@ -53,8 +53,8 @@ detached HEAD. A new repository without commits shows only the branch name.
 | Symbol | Meaning |
 | --- | --- |
 | `⚔` | Conflicted files (excluded from other file counters) |
-| `↑` | Commits in HEAD not reachable from any remote-tracking branch |
-| `↓` | Commits in `origin/<current branch>` missing from HEAD |
+| `↑` | Commits ahead of the configured upstream |
+| `↓` | Commits behind the configured upstream |
 | `●` / `⊗` / `⊖` | Staged modifications / additions / deletions |
 | `+` / `⊝` | Unstaged modifications / deletions |
 | `?` | Untracked files, including individual files inside directories |
@@ -69,20 +69,16 @@ The right prompt shows `✔` on success or the previous command's nonzero exit c
 
 ### Remote status and cache limitations
 
-Currently `↑` and `↓` are **not a pair relative to the configured upstream**:
-`↓` assumes `origin` and the same branch name, while `↑` considers all remotes.
-Unavailable counts are omitted. No network fetch is performed; remote status
+Without an available upstream, both arrows are omitted. No network fetch is performed; remote status
 reflects locally stored refs, updated by your own fetch/pull operations.
 
 When synchronous rendering exceeds 400 ms, the theme saves the tail in the Git
-directory and refreshes it in the background on subsequent prompts. This timing
-requires `zsh/datetime` to be loaded (for example, `zmodload zsh/datetime` in
-`.zshrc` before loading the theme).
+directory and refreshes it in the background on subsequent prompts. Timing uses Zsh’s built-in `SECONDS`; if `zsh/system` is unavailable, the theme renders without caching.
 
 The branch/detached hash is live, but the cached tail can lag. An update appears
 on the next prompt after it completes; there is no fixed freshness guarantee or
 automatic redraw. Switching HEAD can temporarily show a tail from the previous
-state. Concurrent terminals can still race while refreshing the shared cache.
+state. Concurrent terminals share one background refresh per worktree.
 Use `git status` when an authoritative current state is needed.
 
 ## Colors

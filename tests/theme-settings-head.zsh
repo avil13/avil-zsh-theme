@@ -18,7 +18,7 @@ for value in custom ''; do
 done
 
 source "$THEME"
-zmodload zsh/datetime
+SECONDS=100
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 mkdir "$sandbox/repo"
@@ -37,7 +37,18 @@ hash=$(git rev-parse --short=5 HEAD)
 result=$(_get_git_avil_prompt 2>"$sandbox/errors")
 [[ $result == *main* && $result == *"($hash)"* && ! -s "$sandbox/errors" ]] || fail 'Incorrect normal branch'
 
+[[ $result != *↑* && $result != *↓* ]] || fail 'Arrows without upstream'
+git remote add mirror .
+git update-ref refs/remotes/mirror/topic HEAD
+git branch --set-upstream-to=mirror/topic main >/dev/null
+git -c commit.gpgsign=false commit --allow-empty -qm ahead
 git update-ref refs/remotes/origin/feature HEAD
+git -c commit.gpgsign=false commit --allow-empty -qm behind
+git update-ref refs/remotes/mirror/topic HEAD
+git reset -q --hard HEAD~2
+git -c commit.gpgsign=false commit --allow-empty -qm diverged
+result=$(_get_git_avil_prompt)
+[[ $result == *↑1*↓2* ]] || fail 'Incorrect upstream divergence'
 git checkout -q --detach origin/feature
 # Later detached commits must not hide the checkout origin.
 print changed >> tracked
@@ -45,9 +56,30 @@ git -c commit.gpgsign=false commit -qam changed
 hash=$(git rev-parse --short=5 HEAD)
 result=$(_get_git_avil_prompt 2>"$sandbox/errors")
 [[ $result == *"origin/feature detached $hash"* && $result != *"($hash)"* && ! -s "$sandbox/errors" ]] || fail 'Incorrect detached HEAD'
-print cached > .git/.avil-git-prompt-cache.tail-v4
+cache=.git/.avil-git-prompt-cache.tail-v5
+# Make a cold render slow, then hold the first refresh across another prompt.
+git() {
+    if [[ $1 == status ]]; then
+        print run >> "$sandbox/status-runs"
+        if [[ -f $cache ]]; then
+            for i in {1..200}; do [[ -f $sandbox/release ]] && break; sleep 0.02; done
+        else
+            sleep 0.45
+        fi
+    fi
+    command git "$@"
+}
+rm -f -- "$cache"
+result=$(_get_git_avil_prompt)
+[[ -s $cache ]] || fail 'Slow render did not enable cache'
+(( SECONDS >= 100 )) || fail 'Prompt reset the shell timer'
 result=$(_get_git_avil_prompt)
 [[ $result == *"origin/feature detached $hash"* ]] || fail 'Cached tail hid detached origin'
+for i in {1..100}; do [[ $(<"$sandbox/status-runs") == *$'\n'* ]] && break; sleep 0.02; done
+result=$(_get_git_avil_prompt)
+touch "$sandbox/release"
+for i in {1..100}; do [[ $(<"$cache") == *⏱️* ]] && break; sleep 0.02; done
+[[ $(<"$cache") == *⏱️* && $(<"$sandbox/status-runs") == $'run\nrun' ]] || fail 'Expected one completed background refresh'
 # No checkout history: still show the current hash and detached state.
 git reflog expire --expire=now --all
 result=$(_avil_git_head_segment '')

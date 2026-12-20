@@ -1,5 +1,7 @@
 # AVIL ZSH Theme
 
+zmodload zsh/system 2>/dev/null || :
+
 # region [GIT PROMPT BUILDER]
 # Branch name or detached HEAD hash (always fresh).
 _avil_git_head_segment() {
@@ -36,7 +38,8 @@ _avil_build_git_status_tail() {
 
     local BRANCH="$3"
     local HASH=$(git rev-parse --short=5 HEAD 2>/dev/null)
-    local STATUS=$(git status --porcelain -uall)
+    local STATUS
+    STATUS=$(git status --porcelain=v2 --branch --ahead-behind --show-stash -uall) || return 1
     local PROMPT=""
     local MODE=""
 
@@ -48,12 +51,19 @@ _avil_build_git_status_tail() {
 
     local -i CONFLICT=0 STAGED=0 NEW_STAGED=0 STAGED_DELETED=0
     local -i DELETED=0 MODIFIED=0 UNTRACKED=0 RENAMED=0
+    local -i NEED_PUSH=0 NEED_PULL=0 STASHED=0
     local entry xy x y
     for entry in "${(@f)STATUS}"; do
-        xy=${entry[1,2]}
-        case "$xy" in
-            DD|AU|UD|UA|DU|AA|UU) (( ++CONFLICT )); continue ;;
-            '??') (( ++UNTRACKED )); continue ;;
+        case "$entry" in
+            '# branch.ab '*)
+                NEED_PUSH=${${entry##* +}%% *}
+                NEED_PULL=${entry##* -}
+                continue ;;
+            '# stash '*) STASHED=${entry##* }; continue ;;
+            'u '*) (( ++CONFLICT )); continue ;;
+            '? '*) (( ++UNTRACKED )); continue ;;
+            [12]' '*) xy=${entry[3,4]} ;;
+            *) continue ;;
         esac
         x=${xy[1]}
         y=${xy[2]}
@@ -68,11 +78,6 @@ _avil_build_git_status_tail() {
         esac
         [[ $x == R || $y == R ]] && (( ++RENAMED ))
     done
-    local NEED_PUSH=$(git rev-list --count @ --not --remotes 2>/dev/null)
-    local NEED_PULL=$(git rev-list --count @..origin/$BRANCH 2>/dev/null)
-    local stash_refs=$(git stash list --format=%gd)
-    local -a stashes=(${(f)stash_refs})
-    local STASHED=${#stashes}
 
     [[ $CONFLICT -ne 0 ]] && PROMPT+=" ${cDeleted}⚔${CONFLICT}"
     [[ $NEED_PUSH -ne 0 ]] && PROMPT+=" ${cPush}↑${NEED_PUSH}"
@@ -108,31 +113,36 @@ _get_git_avil_prompt() {
 
     if [[ -e "$REPO_PATH" ]]; then
         # The head segment is always live; the tail may be cached.
-        local CACHE_FILE="${REPO_PATH}/.avil-git-prompt-cache.tail-v4"
+        local CACHE_FILE="${REPO_PATH}/.avil-git-prompt-cache.tail-v5" lock_fd
         local BRANCH=$(git symbolic-ref --quiet --short HEAD 2>/dev/null)
 
         # Cache hit: branch fresh; hash + status from cache; refresh tail in background
-        if [[ -f "$CACHE_FILE" ]]; then
+        if (( $+builtins[zsystem] )) && [[ -f "$CACHE_FILE" ]]; then
             local _avil_head _avil_tail
             _avil_head=$(_avil_git_head_segment "$BRANCH")
             _avil_tail=$(<"$CACHE_FILE")
             _avil_git_prompt_box_line "$_avil_head" "$_avil_tail"
             {
-                _avil_build_git_status_tail "$REPO_PATH" 1 "$BRANCH" > "${CACHE_FILE}.tmp" 2>/dev/null
-                command mv -f "${CACHE_FILE}.tmp" "$CACHE_FILE" 2>/dev/null
+                zsystem flock -t 0 -f lock_fd "${CACHE_FILE}.lock" &&
+                    _avil_build_git_status_tail "$REPO_PATH" 1 "$BRANCH" > "${CACHE_FILE}.tmp" &&
+                    command mv -f "${CACHE_FILE}.tmp" "$CACHE_FILE" 2>/dev/null
             } >/dev/null 2>&1 &!
             return
         fi
 
         # Cache miss: compute synchronously, enable cache if slow (>400ms)
-        local _avil_t=$(( EPOCHREALTIME * 1000 ))
+        local -F SECONDS=0
         local _avil_head _avil_tail _avil_result
         _avil_head=$(_avil_git_head_segment "$BRANCH")
-        _avil_tail=$(_avil_build_git_status_tail "$REPO_PATH" "" "$BRANCH")
+        _avil_tail=$(_avil_build_git_status_tail "$REPO_PATH" "" "$BRANCH") || { _avil_git_prompt_box_line "$_avil_head" ''; return; }
         _avil_result=$(_avil_git_prompt_box_line "$_avil_head" "$_avil_tail")
         printf '%s\n' "$_avil_result"
-        if (( (EPOCHREALTIME * 1000) - _avil_t > 400 )); then
-            printf '%s' "$_avil_tail" > "$CACHE_FILE"
+        if (( SECONDS > 0.4 && $+builtins[zsystem] )); then
+            (
+                : >> "${CACHE_FILE}.lock" && zsystem flock -t 0 -f lock_fd "${CACHE_FILE}.lock" &&
+                    [[ ! -f $CACHE_FILE ]] && printf '%s' "$_avil_tail" > "${CACHE_FILE}.tmp" &&
+                    command mv -f "${CACHE_FILE}.tmp" "$CACHE_FILE"
+            ) 2>/dev/null || :
         fi
     fi
 }
