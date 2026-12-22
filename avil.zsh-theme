@@ -39,7 +39,7 @@ _avil_build_git_status_tail() {
     local BRANCH="$3"
     local HASH=$(git rev-parse --short=5 HEAD 2>/dev/null)
     local STATUS
-    STATUS=$(git status --porcelain=v2 --branch --ahead-behind --show-stash -uall) || return 1
+    STATUS=$(git status --porcelain=v2 --show-stash -uall) || return 1
     local PROMPT=""
     local MODE=""
 
@@ -52,13 +52,14 @@ _avil_build_git_status_tail() {
     local -i CONFLICT=0 STAGED=0 NEW_STAGED=0 STAGED_DELETED=0
     local -i DELETED=0 MODIFIED=0 UNTRACKED=0 RENAMED=0
     local -i NEED_PUSH=0 NEED_PULL=0 STASHED=0
+    local counts
+    if [[ -n $BRANCH && -n $HASH ]] && counts=$(git rev-list --left-right --count "HEAD...refs/remotes/origin/$BRANCH" -- 2>/dev/null); then
+        read -r NEED_PUSH NEED_PULL <<< "$counts"
+    fi
+
     local entry xy x y
     for entry in "${(@f)STATUS}"; do
         case "$entry" in
-            '# branch.ab '*)
-                NEED_PUSH=${${entry##* +}%% *}
-                NEED_PULL=${entry##* -}
-                continue ;;
             '# stash '*) STASHED=${entry##* }; continue ;;
             'u '*) (( ++CONFLICT )); continue ;;
             '? '*) (( ++UNTRACKED )); continue ;;
@@ -113,7 +114,7 @@ _get_git_avil_prompt() {
 
     if [[ -e "$REPO_PATH" ]]; then
         # The head segment is always live; the tail may be cached.
-        local CACHE_FILE="${REPO_PATH}/.avil-git-prompt-cache.tail-v5" lock_fd
+        local CACHE_FILE="${REPO_PATH}/.avil-git-prompt-cache.tail-v6" lock_fd
         local BRANCH=$(git symbolic-ref --quiet --short HEAD 2>/dev/null)
 
         # Cache hit: branch fresh; hash + status from cache; refresh tail in background
