@@ -53,8 +53,8 @@ detached HEAD. A new repository without commits shows only the branch name.
 | Symbol | Meaning |
 | --- | --- |
 | `⚔` | Conflicted files (excluded from other file counters) |
-| `↑` | Commits ahead of the configured upstream |
-| `↓` | Commits behind the configured upstream |
+| `↑` | Commits in HEAD not reachable from any remote-tracking branch |
+| `↓` | Commits in `origin/<current branch>` missing from HEAD |
 | `●` / `⊗` / `⊖` | Staged modifications / additions / deletions |
 | `+` / `⊝` | Unstaged modifications / deletions |
 | `?` | Untracked files, including individual files inside directories |
@@ -69,7 +69,7 @@ The right prompt shows `✔` on success or the previous command's nonzero exit c
 
 ### Remote status and cache limitations
 
-Without an available upstream, both arrows are omitted. No network fetch is performed; remote status
+Neither arrow requires a configured upstream. Zero or unavailable counts are omitted. No network fetch is performed; remote status
 reflects locally stored refs, updated by your own fetch/pull operations.
 
 When synchronous rendering exceeds 400 ms, the theme saves the tail in the Git

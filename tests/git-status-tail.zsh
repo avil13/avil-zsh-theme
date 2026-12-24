@@ -8,8 +8,10 @@ stash_header='# stash 2'
 git() {
     case "$*" in
         'rev-parse --short=5 HEAD') print -r -- abcde ;;
-        'status --porcelain=v2 --branch --ahead-behind --show-stash -uall')
-            print -rl -- '# branch.ab +3 -2' "$stash_header" "$local_status" ;;
+        'status --porcelain=v2 --show-stash -uall')
+            print -rl -- "$stash_header" "$local_status" ;;
+        'rev-list --count @ --not --remotes') print 3 ;;
+        'rev-list --count @..refs/remotes/origin/main --') print 2 ;;
         *) print -u2 -- "Unexpected git command: $*"; return 1 ;;
     esac
 }

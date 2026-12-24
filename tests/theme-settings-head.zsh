@@ -37,18 +37,18 @@ hash=$(git rev-parse --short=5 HEAD)
 result=$(_get_git_avil_prompt 2>"$sandbox/errors")
 [[ $result == *main* && $result == *"($hash)"* && ! -s "$sandbox/errors" ]] || fail 'Incorrect normal branch'
 
-[[ $result != *↑* && $result != *↓* ]] || fail 'Arrows without upstream'
-git remote add mirror .
+[[ $result == *↑1* && $result != *↓* ]] || fail 'Missing unpublished commit'
 git update-ref refs/remotes/mirror/topic HEAD
-git branch --set-upstream-to=mirror/topic main >/dev/null
+result=$(_get_git_avil_prompt)
+[[ $result != *↑* && $result != *↓* ]] || fail 'Arrows for synchronized HEAD without upstream'
 git -c commit.gpgsign=false commit --allow-empty -qm ahead
 git update-ref refs/remotes/origin/feature HEAD
 git -c commit.gpgsign=false commit --allow-empty -qm behind
-git update-ref refs/remotes/mirror/topic HEAD
+git update-ref refs/remotes/origin/main HEAD
 git reset -q --hard HEAD~2
 git -c commit.gpgsign=false commit --allow-empty -qm diverged
 result=$(_get_git_avil_prompt)
-[[ $result == *↑1*↓2* ]] || fail 'Incorrect upstream divergence'
+[[ $result == *↑1*↓2* ]] || fail 'Incorrect divergence without upstream'
 git checkout -q --detach origin/feature
 # Later detached commits must not hide the checkout origin.
 print changed >> tracked
@@ -56,7 +56,7 @@ git -c commit.gpgsign=false commit -qam changed
 hash=$(git rev-parse --short=5 HEAD)
 result=$(_get_git_avil_prompt 2>"$sandbox/errors")
 [[ $result == *"origin/feature detached $hash"* && $result != *"($hash)"* && ! -s "$sandbox/errors" ]] || fail 'Incorrect detached HEAD'
-cache=.git/.avil-git-prompt-cache.tail-v5
+cache=.git/.avil-git-prompt-cache.tail-v7
 # Make a cold render slow, then hold the first refresh across another prompt.
 git() {
     if [[ $1 == status ]]; then
