@@ -65,7 +65,9 @@ detached HEAD. A new repository without commits shows only the branch name.
 
 A file modified both in the index and working tree contributes to both counters.
 BISECT, MERGE, CHERRY, REVERT and REBASE indicate an ongoing Git operation.
-The right prompt shows `✔` on success or the previous command's nonzero exit code.
+A nonzero exit code appears in a rounded red badge immediately before the path.
+The rounded edges require a font with Powerline Extra Symbols (such as a Nerd
+Font). On success, no exit code is shown.
 
 ### Remote status and cache limitations
 

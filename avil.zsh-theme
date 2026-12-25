@@ -154,13 +154,13 @@ _get_git_avil_prompt() {
 if [[ $UID == 0 || $EUID == 0 ]]; then
     typeset +H _PS_ICON="%{$fg_bold[red]%}#%f"
 else
-    typeset +H _PS_ICON='%(?.%F{blue}.%F{red}%?)❯%f'
+    typeset +H _PS_ICON='%F{blue}❯%f'
 fi
 
 setopt PROMPT_SUBST
 
 PROMPT='
-$(_get_git_avil_prompt)%F{cyan}%~%f
+$(_get_git_avil_prompt)%(?..%F{red}%K{red}%F{white}%?%k%F{red}%f)%F{cyan}%~%f
 ${_PS_ICON} '
 PROMPT2='%{%(!.%F{red}.%F{white})%}◀%f'
 MODE_INDICATOR="%{$fg_bold[yellow]%}❮%f%{$fg[yellow]%}❮❮%f"
